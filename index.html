@@ -4,8 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>MonkShafts 3D</title>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://unpkg.com"></script>
+ <script>
+  document.write('<scr'+'ipt src="https://cdnjs.cloud'+'https://flare.com"></scr'+'ipt>');
+  document.write('<scr'+'ipt src="https://un'+'https://pkg.com"></scr'+'ipt>');
+</script>
+
   <style>
     * { box-sizing: border-box; touch-action: none; user-select: none; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050508; font-family: sans-serif; color: #fff; }
@@ -643,3 +646,234 @@
         if (lookTouch && t.identifier === lookTouch.id) { lookTouch = null; }
       }
     });
+    let peer = null, isHost = true, connections = [], hostConn = null;
+    const remotePlayers = {};
+    const remoteData = {};
+    const peerConfig = { config: { iceServers: [{ urls: 'stun:stun.l.goo' + 'gle.com:19302' }] } };
+
+    function startGame(mode) {
+      initAudio();
+      const rawName = document.getElementById('playerName').value.trim();
+      myName = rawName ? filterMessage(rawName) : ('Monk' + Math.floor(10 + Math.random() * 89));
+      const myColor = document.getElementById('furColor').value;
+      fpFurMat.color.set(myColor);
+
+      document.getElementById('ui').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      document.getElementById('crosshair').style.display = 'block';
+      document.getElementById('shop-btn').style.display = 'block';
+      document.getElementById('chat-box').style.display = 'flex';
+      if (isMobile) document.getElementById('mobile-hint').style.display = 'block';
+
+      appendChat('System', 'Welcome to MonkShafts, ' + myName + '!', '#4ade80');
+
+      if (mode === 'solo') {
+        isHost = true;
+        document.getElementById('roomDisplay').innerText = 'Solo';
+        return;
+      }
+
+      if (mode === 'host') {
+        isHost = true;
+        const code = Math.floor(1000 + Math.random() * 9000);
+        peer = new Peer('MONK-' + code, peerConfig);
+        peer.on('open', () => document.getElementById('roomDisplay').innerText = code);
+        peer.on('connection', conn => {
+          connections.push(conn);
+          bindConn(conn, myColor);
+        });
+      }
+
+      if (mode === 'join') {
+        isHost = false;
+        const code = document.getElementById('joinCode').value.trim();
+        if (!code) return location.reload();
+        peer = new Peer(peerConfig);
+        peer.on('open', () => {
+          document.getElementById('roomDisplay').innerText = code;
+          hostConn = peer.connect('MONK-' + code);
+          bindConn(hostConn, myColor);
+        });
+      }
+    }
+
+    function bindConn(conn, myColor) {
+      conn.on('open', () => conn.send({ type: 'sync', id: peer.id, color: myColor, crown: owned.crown, x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, noisy: false }));
+      conn.on('data', data => {
+        if (data.type === 'chat' && data.id !== peer.id) {
+          appendChat(data.name, data.text, data.color);
+          if (isHost) connections.forEach(c => { if (c !== conn && c.open) c.send(data); });
+        }
+        if (data.type === 'sync' && data.id !== peer.id) {
+          remoteData[data.id] = data;
+          if (!remotePlayers[data.id]) {
+            remotePlayers[data.id] = createMonkeyMesh(data.color, data.crown);
+          }
+          const m = remotePlayers[data.id];
+          m.position.set(data.x, data.y - 1.6, data.z);
+          m.rotation.y = data.yaw + Math.PI;
+          m.userData.crown.visible = !!data.crown;
+          if (isHost) connections.forEach(c => { if (c !== conn && c.open) c.send(data); });
+        }
+        if (data.type === 'mobs' && !isHost) {
+          insaneMob.position.set(data.ix, 0, data.iz);
+          insaneMob.rotation.y = data.iyaw;
+          mimicMob.position.set(data.mx, 0, data.mz);
+          mimicMob.rotation.y = data.myaw;
+          if (mimicMob.userData.revealed !== data.mrev) setMimicRevealed(data.mrev);
+          smilerMob.position.set(data.sx, 0, data.sz);
+          smilerMob.rotation.y = data.syaw;
+        }
+      });
+    }
+
+    setInterval(() => {
+      if (!peer || !peer.id) return;
+      const isNoisy = (performance.now() - lastNoiseTime < 3000);
+      const pkt = { type: 'sync', id: peer.id, color: document.getElementById('furColor').value, crown: owned.crown, x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, noisy: isNoisy };
+      if (isHost) {
+        connections.forEach(c => { if (c.open) c.send(pkt); });
+        const mobPkt = {
+          type: 'mobs',
+          ix: insaneMob.position.x, iz: insaneMob.position.z, iyaw: insaneMob.rotation.y,
+          mx: mimicMob.position.x, mz: mimicMob.position.z, myaw: mimicMob.rotation.y, mrev: mimicMob.userData.revealed,
+          sx: smilerMob.position.x, sz: smilerMob.position.z, syaw: smilerMob.rotation.y
+        };
+        connections.forEach(c => { if (c.open) c.send(mobPkt); });
+      } else if (hostConn && hostConn.open) {
+        hostConn.send(pkt);
+      }
+    }, 50);
+    function getCaveTargets(now) {
+      const targets = [];
+      if (player.pos.z <= -3) targets.push({ x: player.pos.x, z: player.pos.z, yaw: player.yaw, noisy: (now - lastNoiseTime < 3000) });
+      Object.values(remoteData).forEach(p => { if (p.z <= -3) targets.push({ x: p.x, z: p.z, yaw: p.yaw, noisy: p.noisy }); });
+      return targets;
+    }
+
+    function moveTowards(mob, targetX, targetZ, speed, dt) {
+      const dx = targetX - mob.position.x;
+      const dz = targetZ - mob.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.1) {
+        mob.position.x += (dx / dist) * speed * dt;
+        mob.position.z += (dz / dist) * speed * dt;
+        mob.rotation.y = Math.atan2(dx, dz);
+      }
+      if (mob.position.z > -4.5) mob.position.z = -4.5;
+      return dist;
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const now = performance.now();
+
+      leftSwing = Math.max(0, leftSwing - dt * 5);
+      rightSwing = Math.max(0, rightSwing - dt * 5);
+      fpLeftArm.rotation.x = leftSwing * 0.9;
+      fpLeftArm.position.z = -0.35 - leftSwing * 0.25;
+      fpRightArm.rotation.x = rightSwing * 0.9;
+      fpRightArm.position.z = -0.35 - rightSwing * 0.25;
+
+      ores.forEach(o => { if (o.userData.active) o.rotation.y += 1.5 * dt; });
+
+      let forward = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) - mobileMove.z;
+      let strafe = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + mobileMove.x;
+      if (keys['Space'] && player.onGround) { player.vel.y = 7.5; player.onGround = false; lastNoiseTime = now; }
+
+      const speedMult = owned.speed ? 8.5 : 6.5;
+      const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+      const moveX = (-sin * forward + cos * strafe) * speedMult;
+      const moveZ = (-cos * forward - sin * strafe) * speedMult;
+
+      player.vel.x += (moveX - player.vel.x) * 8 * dt;
+      player.vel.z += (moveZ - player.vel.z) * 8 * dt;
+      player.vel.y -= 18 * dt;
+
+      player.pos.addScaledVector(player.vel, dt);
+      if (player.pos.y < 1.7) { player.pos.y = 1.7; player.vel.y = 0; player.onGround = true; }
+
+      const inCaves = player.pos.z <= -3;
+      if (!inCaves) {
+        document.getElementById('zoneDisplay').innerText = 'Facility (Safe)';
+        scene.fog.density = 0.015;
+        ambient.intensity = 0.9;
+        player.pos.x = Math.max(-10.8, Math.min(10.8, player.pos.x));
+        player.pos.z = Math.min(18.8, player.pos.z);
+        if (player.pos.z < -2.2 && Math.abs(player.pos.x) > 2.4) player.pos.z = -2.2;
+      } else {
+        document.getElementById('zoneDisplay').innerText = 'The Caves (Danger)';
+        scene.fog.density = 0.048;
+        ambient.intensity = 0.22;
+        player.pos.x = Math.max(-26.8, Math.min(26.8, player.pos.x));
+        player.pos.z = Math.max(-63.8, player.pos.z);
+        if (player.pos.z > -3.8 && Math.abs(player.pos.x) > 2.4) player.pos.z = -3.8;
+      }
+
+      if (isHost) {
+        const targets = getCaveTargets(now);
+
+        let noisyTarget = null, minNoiseDist = 18;
+        targets.forEach(t => {
+          const d = Math.hypot(t.x - insaneMob.position.x, t.z - insaneMob.position.z);
+          if (t.noisy && d < minNoiseDist) { minNoiseDist = d; noisyTarget = t; }
+        });
+        if (noisyTarget) moveTowards(insaneMob, noisyTarget.x, noisyTarget.z, 6.2, dt);
+        else moveTowards(insaneMob, -14 + Math.sin(now * 0.001) * 8, -20 + Math.cos(now * 0.001) * 8, 2.2, dt);
+
+        let mimicTarget = null, minMimicDist = 9;
+        targets.forEach(t => {
+          const d = Math.hypot(t.x - mimicMob.position.x, t.z - mimicMob.position.z);
+          if (d < minMimicDist) { minMimicDist = d; mimicTarget = t; }
+        });
+        if (mimicTarget) {
+          if (!mimicMob.userData.revealed) { setMimicRevealed(true); playSFX('alert'); }
+          moveTowards(mimicMob, mimicTarget.x, mimicTarget.z, 5.8, dt);
+        }
+
+        let smilerTarget = null, minSmilerDist = 26, anyLit = false;
+        targets.forEach(t => {
+          const d = Math.hypot(t.x - smilerMob.position.x, t.z - smilerMob.position.z);
+          if (d < 26) {
+            const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, t.yaw, 0));
+            const toS = new THREE.Vector3(smilerMob.position.x - t.x, 0, smilerMob.position.z - t.z).normalize();
+            if (lookDir.dot(toS) > 0.82) anyLit = true;
+            if (d < minSmilerDist) { minSmilerDist = d; smilerTarget = t; }
+          }
+        });
+        if (smilerTarget && !anyLit) moveTowards(smilerMob, smilerTarget.x, smilerTarget.z, 6.8, dt);
+      }
+
+      const dInsane = Math.hypot(player.pos.x - insaneMob.position.x, player.pos.z - insaneMob.position.z);
+      const dMimic = Math.hypot(player.pos.x - mimicMob.position.x, player.pos.z - mimicMob.position.z);
+      const dSmiler = Math.hypot(player.pos.x - smilerMob.position.x, player.pos.z - smilerMob.position.z);
+      const closestDist = Math.min(dInsane, dMimic, dSmiler);
+
+      if (inCaves && dInsane < 1.5) triggerJumpscare('The Insane');
+      if (inCaves && dMimic < 1.5) triggerJumpscare('The Mimic');
+      if (inCaves && dSmiler < 1.6) triggerJumpscare('Smiler');
+
+      if (inCaves && closestDist < 12 && now - lastHeartbeat > Math.max(300, closestDist * 75)) {
+        playSFX('heartbeat');
+        lastHeartbeat = now;
+      }
+
+      camera.position.copy(player.pos);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
