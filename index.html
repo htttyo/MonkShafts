@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>MonkShafts 3D</title>
+  <script src="https://cloudflare.com"></script>
+  <script src="https://unpkg.com"></script>
+  <style>
+    * { box-sizing: border-box; touch-action: none; user-select: none; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050508; font-family: sans-serif; color: #fff; }
+    #ui, #shop-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,5,10,0.92); z-index: 10; padding: 20px; text-align: center; }
+    #shop-ui { display: none; z-index: 12; }
+    h1 { font-size: 2.3rem; margin: 0 0 12px; letter-spacing: 2px; color: #e2b842; text-shadow: 0 0 15px #000; }
+    .card { background: #14141d; border: 2px solid #2a2a3a; padding: 18px; border-radius: 12px; max-width: 360px; width: 100%; }
+    button, input { width: 100%; padding: 11px; margin: 6px 0; font-size: 15px; border-radius: 8px; border: none; }
+    button { background: #3b8c28; color: white; font-weight: bold; cursor: pointer; }
+    button:active { transform: scale(0.98); }
+    button.sec { background: #2c4c70; }
+    button.close { background: #8c2828; }
+    input[type="text"] { background: #222230; color: #fff; text-align: center; user-select: text; }
+    input[type="color"] { height: 42px; padding: 2px; background: #222230; cursor: pointer; }
+    #hud { position: absolute; top: 12px; left: 12px; z-index: 5; pointer-events: none; font-size: 14px; line-height: 1.5; text-shadow: 1px 1px 3px #000; display: none; }
+    .coin-txt { color: #ffd700; font-weight: bold; font-size: 18px; }
+    #popup { position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); font-size: 20px; font-weight: bold; color: #ffd700; text-shadow: 0 0 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 6; }
+    #danger-flash { position: absolute; inset: 0; background: rgba(180, 0, 0, 0.75); pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 8; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none; }
+    #shop-btn { position: absolute; top: 12px; right: 12px; z-index: 7; width: auto; padding: 8px 14px; background: #d99b26; color: #000; display: none; }
+    #chat-box { position: absolute; bottom: 38px; left: 12px; width: 280px; max-width: 75vw; z-index: 7; display: none; flex-direction: column; }
+    #chat-log { background: rgba(10, 10, 18, 0.65); border-radius: 8px; padding: 8px; height: 115px; overflow-y: auto; font-size: 13px; text-align: left; pointer-events: none; margin-bottom: 5px; }
+    #chat-row { display: flex; gap: 5px; }
+    #chat-input { margin: 0; padding: 8px; font-size: 14px; text-align: left; background: rgba(25, 25, 38, 0.9); border: 1px solid #444; }
+    #chat-send { margin: 0; padding: 8px 12px; width: auto; font-size: 14px; }
+    #mobile-hint { position: absolute; bottom: 10px; width: 100%; text-align: center; font-size: 11px; color: #aaa; pointer-events: none; display: none; }
+  </style>
+</head>
+<body>
+
+  <div id="ui">
+    <h1>MONKSHAFTS</h1>
+    <div class="card">
+      <input type="text" id="playerName" placeholder="Your Monk Name (Optional)" maxlength="14" />
+      <label>Choose Fur Color:</label>
+      <input type="color" id="furColor" value="#3b8c28" />
+      <button onclick="startGame('solo')">Play Solo</button>
+      <button class="sec" onclick="startGame('host')">Host Multiplayer</button>
+      <hr style="border-color:#2a2a3a; margin:10px 0;">
+      <input type="text" id="joinCode" placeholder="Enter 4-Digit Room Code" maxlength="4" />
+      <button class="sec" onclick="startGame('join')">Join Multiplayer</button>
+    </div>
+  </div>
+
+  <div id="shop-ui">
+    <h1>MONKSHOP</h1>
+    <div class="card">
+      <div class="coin-txt" style="margin-bottom:10px;">Balance: <span id="shopCoins">0</span> MonkCoins</div>
+      <button id="buyLamp" onclick="buyUpgrade('lamp', 50)">Super Headlamp (50 Coins)</button>
+      <button id="buySpeed" onclick="buyUpgrade('speed', 75)">Turbo Climb & Speed (75 Coins)</button>
+      <button id="buyCrown" onclick="buyUpgrade('crown', 150)">Golden Crown Hat (150 Coins)</button>
+      <button class="close" onclick="toggleShop(false)">Back to Facility</button>
+    </div>
+  </div>
+
+  <button id="shop-btn" onclick="toggleShop(true)">Shop [E]</button>
+  <div id="hud">
+    <div class="coin-txt">MonkCoins: <span id="coinCount">0</span></div>
+    <div>Zone: <span id="zoneDisplay">Facility</span> | Room: <span id="roomDisplay">Solo</span></div>
+    <div style="font-size:12px; color:#ccc;">[E] Shop | [Enter] Chat | Click Walls & Ores</div>
+  </div>
+  <div id="chat-box">
+    <div id="chat-log"></div>
+    <div id="chat-row">
+      <input type="text" id="chat-input" placeholder="Press Enter to chat..." maxlength="80" />
+      <button id="chat-send" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+  <div id="popup"></div>
+  <div id="danger-flash"></div>
+  <div id="crosshair"></div>
+  <div id="mobile-hint">Left Side: Move | Right Side: Look | Tap Wall/Ore/Shop: Interact</div>
+  <script>
+    // --- CHAT FILTER (Blocks severe profanity & slurs; allows 'hell' and 'crap') ---
+    const blockedWords = [
+      'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy', 'cock', 'cunt',
+      'whore', 'slut', 'fag', 'faggot', 'nigger', 'nigga', 'chink', 'spic', 'kike',
+      'wetback', 'retard', 'retarded', 'tranny', 'coon', 'beaner', 'gook'
+    ];
+
+    function filterMessage(raw) {
+      let cleaned = raw;
+      blockedWords.forEach(word => {
+        const pattern = word.split('').map(ch => {
+          if (ch === 'a') return '[a@4]';
+          if (ch === 'e') return '[e3]';
+          if (ch === 'i') return '[i1!|]';
+          if (ch === 'o') return '[o0]';
+          if (ch === 's') return '[s$5]';
+          if (ch === 't') return '[t7+]';
+          return ch;
+        }).join('[\\W_]*');
+        const regex = new RegExp(`\\b${pattern}\\b|${pattern}`, 'gi');
+        cleaned = cleaned.replace(regex, '****');
+      });
+      return cleaned;
+    }
+
+    let myName = 'Monk';
+    function appendChat(sender, text, color) {
+      const log = document.getElementById('chat-log');
+      const line = document.createElement('div');
+      line.style.marginBottom = '3px';
+      const safeText = filterMessage(text);
+      const nameSpan = document.createElement('strong');
+      nameSpan.style.color = color || '#ffd700';
+      nameSpan.innerText = sender + ': ';
+      const msgSpan = document.createElement('span');
+      msgSpan.innerText = safeText;
+      line.appendChild(nameSpan);
+      line.appendChild(msgSpan);
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chat-input');
+      const raw = inp.value.trim();
+      inp.value = '';
+      inp.blur();
+      if (!raw) return;
+      const filtered = filterMessage(raw);
+      const myColor = document.getElementById('furColor').value;
+      appendChat(myName, filtered, myColor);
+      if (peer && peer.id) {
+        const pkt = { type: 'chat', id: peer.id, name: myName, color: myColor, text: filtered };
+        if (isHost) connections.forEach(c => { if (c.open) c.send(pkt); });
+        else if (hostConn && hostConn.open) hostConn.send(pkt);
+      }
+    }
+
+    const chatInput = document.getElementById('chat-input');
+    chatInput.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.code === 'Enter') sendChat();
+    });
+
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSFX(type) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'mine') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(900, now);
+        osc.frequency.exponentialRampToValueAtTime(1600, now + 0.12);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now); osc.stop(now + 0.18);
+      } else if (type === 'climb') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.1);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === 'buy') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.setValueAtTime(780, now + 0.08);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now); osc.stop(now + 0.22);
+      } else if (type === 'alert') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(480, now + 0.25);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      } else if (type === 'scream') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.65);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.7);
+        osc.start(now); osc.stop(now + 0.7);
+      } else if (type === 'heartbeat') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(65, now);
+        osc.frequency.exponentialRampToValueAtTime(35, now + 0.15);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+        osc.start(now); osc.stop(now + 0.16);
+      }
+    }
+
+    let monkCoins = parseInt(localStorage.getItem('monkCoins') || '0', 10);
+    const owned = JSON.parse(localStorage.getItem('monkUpgrades') || '{"lamp":false,"speed":false,"crown":false}');
+
+    function updateCoinUI() {
+      document.getElementById('coinCount').innerText = monkCoins;
+      document.getElementById('shopCoins').innerText = monkCoins;
+      if (owned.lamp) document.getElementById('buyLamp').innerText = 'Super Headlamp (OWNED)';
+      if (owned.speed) document.getElementById('buySpeed').innerText = 'Turbo Climb & Speed (OWNED)';
+      if (owned.crown) document.getElementById('buyCrown').innerText = 'Golden Crown Hat (OWNED)';
+    }
+    updateCoinUI();
+
+    function addCoins(amount, label) {
+      monkCoins += amount;
+      localStorage.setItem('monkCoins', monkCoins);
+      updateCoinUI();
+      showPopup(`+${amount} MonkCoins (${label}!)`, '#ffd700');
+    }
+
+    function showPopup(text, color) {
+      const pop = document.getElementById('popup');
+      pop.innerText = text;
+      pop.style.color = color || '#ffd700';
+      pop.style.opacity = '1';
+      clearTimeout(pop.timer);
+      pop.timer = setTimeout(() => pop.style.opacity = '0', 1300);
+    }
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0e14);
+    scene.fog = new THREE.FogExp2(0x0b0e14, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 110);
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    document.body.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0x40485c, 0.9);
+    scene.add(ambient);
+
+    const facLight1 = new THREE.PointLight(0xdbeafe, 1.5, 28);
+    facLight1.position.set(0, 8, 12); scene.add(facLight1);
+    const facLight2 = new THREE.PointLight(0xdbeafe, 1.5, 28);
+    facLight2.position.set(0, 8, 2); scene.add(facLight2);
+    const doorLight = new THREE.PointLight(0xff3b30, 2.2, 14);
+    doorLight.position.set(0, 5.5, -2.5); scene.add(doorLight);
+
+    const headLight = new THREE.SpotLight(0xfff2b2, 3.8, 34, Math.PI / 4, 0.5, 1);
+    camera.add(headLight);
+    headLight.target.position.set(0, 0, -5);
+    camera.add(headLight.target);
+    scene.add(camera);
+
+    const fpFurMat = new THREE.MeshStandardMaterial({ color: 0x3b8c28 });
+    const fpHandMat = new THREE.MeshStandardMaterial({ color: 0x777777 });
+
+    function buildFPArm(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.48, -0.45, -0.35);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.75, 8), fpFurMat);
+      arm.rotation.x = Math.PI / 2.4;
+      arm.position.set(0, -0.05, -0.28);
+      pivot.add(arm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), fpHandMat);
+      hand.position.set(0, -0.14, -0.62);
+      pivot.add(hand);
+      camera.add(pivot);
+      return pivot;
+    }
+
+    const fpLeftArm = buildFPArm(-1);
+    const fpRightArm = buildFPArm(1);
+    let swingSide = 1;
+    let leftSwing = 0, rightSwing = 0;
+
+    function triggerArmSwing() {
+      swingSide *= -1;
+      if (swingSide < 0) leftSwing = 1.0;
+      else rightSwing = 1.0;
+    }
+
+    const colliders = [];
+    const ores = [];
+    let shopCounterMesh = null;
+
+    const facilityMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.6, metalness: 0.3 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2b842, roughness: 0.5 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x222028, roughness: 0.95 });
+
+    function addBox(x, y, z, w, h, d, mat) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      colliders.push(mesh);
+      return mesh;
+    }
+
+    addBox(0, -0.5, 8.5, 24, 1, 23, facilityMat);
+    addBox(0, 10, 8.5, 24, 1, 23, facilityMat);
+    addBox(0, 5, 20, 24, 10, 1, facilityMat);
+    addBox(-12, 5, 8.5, 1, 10, 23, facilityMat);
+    addBox(12, 5, 8.5, 1, 10, 23, facilityMat);
+    addBox(-7.5, 5, -3, 9, 10, 1.2, facilityMat);
+    addBox(7.5, 5, -3, 9, 10, 1.2, facilityMat);
+    addBox(0, 8, -3, 6, 4, 1.2, facilityMat);
+    addBox(-3.1, 3, -3, 0.4, 6, 1.4, trimMat);
+    addBox(3.1, 3, -3, 0.4, 6, 1.4, trimMat);
+    addBox(0, 6.1, -3, 6.6, 0.4, 1.4, trimMat);
+
+    shopCounterMesh = addBox(-8, 1.2, 12, 3, 2.4, 6, trimMat);
+    addBox(8.5, 1, 14, 2.5, 2, 2.5, facilityMat);
+    addBox(8.5, 2.8, 14.2, 1.6, 1.6, 1.6, trimMat);
+
+    addBox(0, -0.5, -34, 56, 1, 62, rockMat);
+    addBox(0, 20, -34, 56, 1, 62, rockMat);
+    addBox(0, 10, -65, 56, 20, 1, rockMat);
+    addBox(-28, 10, -34, 1, 20, 62, rockMat);
+    addBox(28, 10, -34, 1, 20, 62, rockMat);
+    addBox(-20, 10, -3, 16, 20, 1, rockMat);
+    addBox(20, 10, -3, 16, 20, 1, rockMat);
+
+    const cavePillars = [
+      [-8, 7, -14, 3, 14, 3], [9, 8, -18, 3.5, 16, 3.5],
+      [-14, 9, -32, 4, 18, 4], [12, 7, -36, 3, 14, 3],
+      [0, 10, -46, 5, 20, 5], [-16, 8, -52, 3.5, 16, 3.5],
+      [15, 9, -54, 4, 18, 4], [0, 5, -26, 9, 1, 5]
+    ];
+    cavePillars.forEach(p => addBox(...p, rockMat));
+
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x664d00, roughness: 0.3, metalness: 0.8 });
+    const diamondMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x005566, roughness: 0.2, metalness: 0.9 });
+
+    function spawnOre(x, y, z, type) {
+      const isDiamond = type === 'diamond';
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(isDiamond ? 0.65 : 0.75, 0),
+        isDiamond ? diamondMat : goldMat
+      );
+      mesh.position.set(x, y, z);
+      mesh.userData = { isOre: true, type: type, value: isDiamond ? 25 : 10, active: true };
+      scene.add(mesh);
+      ores.push(mesh);
+    }
+
+    const oreSpots = [
+      [-6.3, 2.5, -14, 'gold'], [7.1, 4.5, -18, 'gold'], [-11.8, 3, -32, 'gold'],
+      [10.3, 6.5, -36, 'gold'], [-26.8, 2.5, -22, 'gold'], [26.8, 3, -40, 'gold'],
+      [0, 6.2, -26, 'diamond'], [-2.6, 11, -46, 'diamond'], [12.8, 12, -54, 'diamond'],
+      [-14.1, 9, -52, 'diamond'], [0, 3.5, -63.8, 'diamond']
+    ];
+    oreSpots.forEach(o => spawnOre(...o));
+    function applyUpgrades() {
+      if (owned.lamp) {
+        headLight.intensity = 6.5;
+        headLight.distance = 58;
+        headLight.angle = Math.PI / 3.2;
+      }
+    }
+    applyUpgrades();
+
+    function toggleShop(open) {
+      if (player.pos.z <= -3) return showPopup('Return to Facility to use Shop!', '#ff3b30');
+      const shop = document.getElementById('shop-ui');
+      shop.style.display = open ? 'flex' : 'none';
+      if (open && document.pointerLockElement) document.exitPointerLock();
+    }
+
+    function buyUpgrade(key, cost) {
+      initAudio();
+      if (owned[key]) return showPopup('Already Owned!', '#aaa');
+      if (monkCoins < cost) return showPopup('Not Enough MonkCoins!', '#ff3b30');
+      monkCoins -= cost;
+      owned[key] = true;
+      localStorage.setItem('monkCoins', monkCoins);
+      localStorage.setItem('monkUpgrades', JSON.stringify(owned));
+      updateCoinUI();
+      applyUpgrades();
+      playSFX('buy');
+      showPopup('Upgrade Purchased!', '#4ade80');
+    }
+
+    function createMonkeyMesh(hexColor, hasCrown) {
+      const group = new THREE.Group();
+      const furMat = new THREE.MeshStandardMaterial({ color: hexColor });
+      const grayMat = new THREE.MeshStandardMaterial({ color: 0x777777 });
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0xd99b26 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 10), furMat);
+      body.position.y = 0.85; group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), furMat);
+      head.position.y = 1.65; group.add(head);
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), grayMat);
+      face.position.set(0, 1.63, 0.14); group.add(face);
+      const hat = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+      hat.position.set(0, 1.88, 0); group.add(hat);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), bulbMat);
+      lamp.rotation.x = Math.PI / 2; lamp.position.set(0, 1.98, 0.35); group.add(lamp);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.22, 8), goldMat);
+      crown.position.set(0, 2.28, 0);
+      crown.visible = !!hasCrown;
+      group.add(crown);
+
+      const armGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 8);
+      const leftArm = new THREE.Mesh(armGeo, furMat);
+      leftArm.position.set(-0.55, 0.75, 0.15); leftArm.rotation.x = -0.3; group.add(leftArm);
+      const rightArm = new THREE.Mesh(armGeo, furMat);
+      rightArm.position.set(0.55, 0.75, 0.15); rightArm.rotation.x = -0.3; group.add(rightArm);
+
+      group.userData = { crown };
+      scene.add(group);
+      return group;
+    }
+
+    function createInsaneMesh() {
+      const g = new THREE.Group();
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xdddddd });
+      const bloodMat = new THREE.MeshStandardMaterial({ color: 0x7a0909 });
+      const blackMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 10), whiteMat);
+      body.position.y = 0.95; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), whiteMat);
+      head.position.y = 1.75; g.add(head);
+      const blindfold = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.22, 12), blackMat);
+      blindfold.position.y = 1.78; g.add(blindfold);
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.1, 8), whiteMat);
+      armL.position.set(-0.58, 0.85, 0.2); armL.rotation.x = -0.4; g.add(armL);
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.1, 8), whiteMat);
+      armR.position.set(0.58, 0.95, 0.35); armR.rotation.x = -1.1; g.add(armR);
+      const knife = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.16), bloodMat);
+      knife.position.set(0.58, 1.35, 0.75); knife.rotation.x = 0.4; g.add(knife);
+
+      g.position.set(-14, 0, -20);
+      scene.add(g);
+      return g;
+    }
+
+    function createMimicMesh() {
+      const g = new THREE.Group();
+      const furMat = new THREE.MeshStandardMaterial({ color: 0x3b8c28 });
+      const grayMat = new THREE.MeshStandardMaterial({ color: 0x55555f });
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0xd99b26 });
+      const voidMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 10), furMat);
+      body.position.y = 0.85; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), furMat);
+      head.position.y = 1.65; g.add(head);
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), grayMat);
+      face.position.set(0, 1.63, 0.14); g.add(face);
+      const hat = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+      hat.position.set(0, 1.88, 0); g.add(hat);
+
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), voidMat);
+      eyeL.position.set(-0.13, 1.68, 0.44); eyeL.visible = false; g.add(eyeL);
+      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), voidMat);
+      eyeR.position.set(0.13, 1.68, 0.44); eyeR.visible = false; g.add(eyeR);
+
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 8), furMat);
+      armL.position.set(-0.55, 0.75, 0.15); armL.rotation.x = -0.3; g.add(armL);
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 8), furMat);
+      armR.position.set(0.55, 0.75, 0.15); armR.rotation.x = -0.3; g.add(armR);
+
+      g.userData = { furMat, hat, eyeL, eyeR, revealed: false };
+      g.position.set(8, 0, -28);
+      scene.add(g);
+      return g;
+    }
+
+    function createSmilerMesh() {
+      const g = new THREE.Group();
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x383842 });
+      const redMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
+      const teethMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8), darkMat);
+      legL.position.set(-0.22, 0.55, 0); g.add(legL);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8), darkMat);
+      legR.position.set(0.22, 0.55, 0); g.add(legR);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 1.15, 10), darkMat);
+      body.position.y = 1.65; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 12), darkMat);
+      head.position.y = 2.6; g.add(head);
+
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.08), redMat);
+      eyeL.position.set(-0.15, 2.68, 0.45); g.add(eyeL);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.08), redMat);
+      eyeR.position.set(0.15, 2.68, 0.45); g.add(eyeR);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.08), teethMat);
+      mouth.position.set(0, 2.42, 0.45); g.add(mouth);
+
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.3, 8), darkMat);
+      armL.position.set(-0.6, 1.5, 0.1); g.add(armL);
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.3, 8), darkMat);
+      armR.position.set(0.6, 1.5, 0.1); g.add(armR);
+
+      g.position.set(0, 0, -50);
+      scene.add(g);
+      return g;
+    }
+    const insaneMob = createInsaneMesh();
+    const mimicMob = createMimicMesh();
+    const smilerMob = createSmilerMesh();
+    let lastNoiseTime = 0;
+    let lastHeartbeat = 0;
+
+    function triggerJumpscare(monsterName) {
+      playSFX('scream');
+      const flash = document.getElementById('danger-flash');
+      flash.style.opacity = '1';
+      setTimeout(() => flash.style.opacity = '0', 500);
+      showPopup(`CAUGHT BY ${monsterName.toUpperCase()}!`, '#ff3b30');
+
+      player.pos.set(0, 2, 10);
+      player.vel.set(0, 0, 0);
+      if (isHost) {
+        insaneMob.position.set(-14, 0, -20);
+        mimicMob.position.set(8, 0, -28);
+        setMimicRevealed(false);
+        smilerMob.position.set(0, 0, -50);
+      }
+    }
+
+    function setMimicRevealed(state) {
+      mimicMob.userData.revealed = state;
+      mimicMob.userData.furMat.color.setHex(state ? 0x4a4a62 : 0x3b8c28);
+      mimicMob.userData.hat.visible = !state;
+      mimicMob.userData.eyeL.visible = state;
+      mimicMob.userData.eyeR.visible = state;
+    }
+
+    const player = { pos: new THREE.Vector3(0, 2, 10), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: false };
+    const keys = {};
+    const raycaster = new THREE.Raycaster();
+    const isMobile = 'ontouchstart' in window;
+
+    window.addEventListener('keydown', e => {
+      if (document.activeElement === chatInput) return;
+      keys[e.code] = true;
+      if (e.code === 'KeyE') {
+        const isOpen = document.getElementById('shop-ui').style.display === 'flex';
+        toggleShop(!isOpen);
+      }
+      if (e.code === 'Enter' || e.code === 'KeyT') {
+        e.preventDefault();
+        if (document.pointerLockElement) document.exitPointerLock();
+        chatInput.focus();
+      }
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    document.addEventListener('mousemove', e => {
+      if (document.pointerLockElement === renderer.domElement) {
+        player.yaw -= e.movementX * 0.0025;
+        player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.movementY * 0.0025));
+      }
+    });
+
+    function interactAndClimb() {
+      initAudio();
+      triggerArmSwing();
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+      const activeOres = ores.filter(o => o.userData.active);
+      const oreHits = raycaster.intersectObjects(activeOres);
+      if (oreHits.length > 0 && oreHits[0].distance < 4.5) {
+        const ore = oreHits[0].object;
+        ore.userData.active = false;
+        ore.visible = false;
+        playSFX('mine');
+        lastNoiseTime = performance.now();
+        addCoins(ore.userData.value, ore.userData.type.toUpperCase());
+        setTimeout(() => { ore.userData.active = true; ore.visible = true; }, 12000);
+        return;
+      }
+
+      const hits = raycaster.intersectObjects(colliders);
+      if (hits.length > 0 && hits[0].distance < 3.8) {
+        if (hits[0].object === shopCounterMesh) {
+          toggleShop(true);
+          return;
+        }
+        playSFX('climb');
+        lastNoiseTime = performance.now();
+        const boost = owned.speed ? 1.3 : 1.0;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+        player.vel.x = dir.x * 9 * boost;
+        player.vel.y = Math.max(7.5, dir.y * 10 + 4) * boost;
+        player.vel.z = dir.z * 9 * boost;
+        player.onGround = false;
+      }
+    }
+
+    renderer.domElement.addEventListener('mousedown', () => {
+      initAudio();
+      if (!isMobile && document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock();
+      } else {
+        interactAndClimb();
+      }
+    });
+
+    let moveTouch = null, lookTouch = null;
+    let mobileMove = { x: 0, z: 0 };
+
+    renderer.domElement.addEventListener('touchstart', e => {
+      initAudio();
+      for (let t of e.changedTouches) {
+        if (t.clientX < window.innerWidth / 2 && !moveTouch) {
+          moveTouch = { id: t.identifier, startX: t.clientX, startY: t.clientY };
+        } else if (!lookTouch) {
+          lookTouch = { id: t.identifier, lastX: t.clientX, lastY: t.clientY };
+          interactAndClimb();
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('touchmove', e => {
+      for (let t of e.changedTouches) {
+        if (moveTouch && t.identifier === moveTouch.id) {
+          mobileMove.x = Math.max(-1, Math.min(1, (t.clientX - moveTouch.startX) / 40));
+          mobileMove.z = Math.max(-1, Math.min(1, (t.clientY - moveTouch.startY) / 40));
+          if (mobileMove.z < -0.6 && player.onGround) { player.vel.y = 7; player.onGround = false; }
+        }
+        if (lookTouch && t.identifier === lookTouch.id) {
+          player.yaw -= (t.clientX - lookTouch.lastX) * 0.006;
+          player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - (t.clientY - lookTouch.lastY) * 0.006));
+          lookTouch.lastX = t.clientX;
+          lookTouch.lastY = t.clientY;
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('touchend', e => {
+      for (let t of e.changedTouches) {
+        if (moveTouch && t.identifier === moveTouch.id) { moveTouch = null; mobileMove = { x: 0, z: 0 }; }
+        if (lookTouch && t.identifier === lookTouch.id) { lookTouch = null; }
+      }
+    });
