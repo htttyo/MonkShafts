@@ -2,47 +2,41 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MonkShafts 3D</title>
- <script>
-  document.write('<scr'+'ipt src="https://cdnjs.cloud'+'https://flare.com"></scr'+'ipt>');
-  document.write('<scr'+'ipt src="https://un'+'https://pkg.com"></scr'+'ipt>');
-</script>
-
+  <script>
+    document.write('<scr'+'ipt src="https://cdnjs.cloud'+'https://flare.com"></scr'+'ipt>');
+    document.write('<scr'+'ipt src="https://un'+'https://pkg.com"></scr'+'ipt>');
+  </script>
   <style>
-    * { box-sizing: border-box; touch-action: none; user-select: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050508; font-family: sans-serif; color: #fff; }
-    #ui, #shop-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,5,10,0.92); z-index: 10; padding: 20px; text-align: center; }
-    #shop-ui { display: none; z-index: 12; }
+    canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #ui, #shop-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(5,5,10,0.92); z-index: 20; padding: 20px; text-align: center; touch-action: manipulation; }
+    #shop-ui { display: none; z-index: 25; }
     h1 { font-size: 2.3rem; margin: 0 0 12px; letter-spacing: 2px; color: #e2b842; text-shadow: 0 0 15px #000; }
     .card { background: #14141d; border: 2px solid #2a2a3a; padding: 18px; border-radius: 12px; max-width: 360px; width: 100%; }
-    button, input { width: 100%; padding: 11px; margin: 6px 0; font-size: 15px; border-radius: 8px; border: none; }
-    button { background: #3b8c28; color: white; font-weight: bold; cursor: pointer; }
-    button:active { transform: scale(0.98); }
+    button, input { width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; border-radius: 8px; border: none; touch-action: manipulation; cursor: pointer; }
+    button { background: #3b8c28; color: white; font-weight: bold; }
+    button:active { transform: scale(0.97); opacity: 0.9; }
     button.sec { background: #2c4c70; }
     button.close { background: #8c2828; }
-    input[type="text"] { background: #222230; color: #fff; text-align: center; user-select: text; }
-    input[type="color"] { height: 42px; padding: 2px; background: #222230; cursor: pointer; }
-    #hud { position: absolute; top: 12px; left: 12px; z-index: 5; pointer-events: none; font-size: 14px; line-height: 1.5; text-shadow: 1px 1px 3px #000; display: none; }
+    input[type="text"] { background: #222230; color: #fff; text-align: center; cursor: text; }
+    input[type="color"] { height: 44px; padding: 2px; background: #222230; }
+    #hud { position: absolute; top: 12px; left: 12px; z-index: 15; pointer-events: none; font-size: 14px; line-height: 1.5; text-shadow: 1px 1px 3px #000; display: none; }
     .coin-txt { color: #ffd700; font-weight: bold; font-size: 18px; }
-    #popup { position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); font-size: 20px; font-weight: bold; color: #ffd700; text-shadow: 0 0 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 6; }
-    #danger-flash { position: absolute; inset: 0; background: rgba(180, 0, 0, 0.75); pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 8; }
-    #crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none; }
-    #shop-btn { position: absolute; top: 12px; right: 12px; z-index: 7; width: auto; padding: 8px 14px; background: #d99b26; color: #000; display: none; }
-    #chat-box { position: absolute; bottom: 38px; left: 12px; width: 280px; max-width: 75vw; z-index: 7; display: none; flex-direction: column; }
-    #chat-log { background: rgba(10, 10, 18, 0.65); border-radius: 8px; padding: 8px; height: 115px; overflow-y: auto; font-size: 13px; text-align: left; pointer-events: none; margin-bottom: 5px; }
+    #popup { position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); font-size: 20px; font-weight: bold; color: #ffd700; text-shadow: 0 0 8px #000; pointer-events: none; opacity: 0; transition: opacity 0.25s; z-index: 16; }
+    #danger-flash { position: absolute; inset: 0; background: rgba(180, 0, 0, 0.75); pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 18; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: rgba(255,255,255,0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 15; }
+    #shop-btn { position: absolute; top: 12px; right: 12px; z-index: 17; width: auto; padding: 10px 16px; background: #d99b26; color: #000; display: none; }
+    #chat-box { position: absolute; bottom: 38px; left: 12px; width: 280px; max-width: 75vw; z-index: 17; display: none; flex-direction: column; }
+    #chat-log { background: rgba(10, 10, 18, 0.75); border-radius: 8px; padding: 8px; height: 110px; overflow-y: auto; font-size: 13px; text-align: left; pointer-events: none; margin-bottom: 5px; }
     #chat-row { display: flex; gap: 5px; }
-    #chat-input { margin: 0; padding: 8px; font-size: 14px; text-align: left; background: rgba(25, 25, 38, 0.9); border: 1px solid #444; }
+    #chat-input { margin: 0; padding: 8px; font-size: 14px; text-align: left; background: rgba(25, 25, 38, 0.95); border: 1px solid #444; }
     #chat-send { margin: 0; padding: 8px 12px; width: auto; font-size: 14px; }
-    #mobile-hint { position: absolute; bottom: 10px; width: 100%; text-align: center; font-size: 11px; color: #aaa; pointer-events: none; display: none; }
+    #mobile-hint { position: absolute; bottom: 10px; width: 100%; text-align: center; font-size: 11px; color: #aaa; pointer-events: none; display: none; z-index: 15; }
   </style>
-</head>
-<body>
 
-  <div id="ui">
-    <h1>MONKSHAFTS</h1>
-    <div class="card">
-      <input type="text" id="playerName" placeholder="Your Monk Name (Optional)" maxlength="14" />
       <label>Choose Fur Color:</label>
       <input type="color" id="furColor" value="#3b8c28" />
       <button onclick="startGame('solo')">Play Solo</button>
